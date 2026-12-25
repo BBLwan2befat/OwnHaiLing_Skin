@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="icon.png" width="96" height="96" alt="OwnHaiLing_Skin Icon" />
+<img src="icon.png?v=2" width="96" height="96" alt="OwnHaiLing_Skin Icon" />
 
 **可自由替换角色立绘与品牌名的 MaiBot WebUI 主题插件**
 
@@ -20,11 +20,11 @@
 
 | 登录页 · 暗色双栏 2.5D 邮票舞台 | 首页 · 暗色虎鲸通讯舱 + 12 键果冻坞 |
 | :---: | :---: |
-| ![登录页暗色预览](docs/screenshots/preview-login-dark.png) | ![首页暗色预览](docs/screenshots/preview-home-dark.png) |
+| ![登录页暗色预览](docs/screenshots/v2-login-dark.png) | ![首页暗色预览](docs/screenshots/v2-home-dark.png) |
 
 | 首页 · 亮色海盐白瓷 × 虎鲸黑胶撞色 | 聊天与观察页 · 浮岛布局 + 菱晶时间轴 |
 | :---: | :---: |
-| ![首页亮色预览](docs/screenshots/preview-home-light.png) | ![聊天观察页暗色预览](docs/screenshots/preview-chat-dark.png) |
+| ![首页亮色预览](docs/screenshots/v2-home-light.png) | ![聊天观察页暗色预览](docs/screenshots/v2-chat-dark.png) |
 
 ---
 
@@ -32,7 +32,7 @@
 
 - **完全非侵入架构**：通过 MaiBot 插件钩子向 `dashboard/dist` 注入受控 CSS / JS / WebP 资源，**不修改 MaiBot 主仓库任何文件**；在「设置 → 外观」切换回官方风格或停用/卸载插件即可无损还原。
 - **开箱即用 & 极速换自家 OC**：
-  - 内置原创 MIT 虎鲸海盐默认素材包（由 `tools/generate_default_assets.py` 程序化 2× 超采样绘制）。
+  - 内置原创 MIT Q 版小海盐虎鲸插画素材包，附带 `tools/process_mascot_assets.py` 与 `tools/build_character_pack.py` 抠图切图工具。
   - 在 WebUI 插件设置中直接修改**角色/品牌名称、英文副标题、邮戳代号、画报标题与四卡标题**。
   - 将自家立绘放入 [`custom_assets/`](custom_assets/README.md) 即可一键覆盖，自动转码 WebP（保留透明通道）并生成 SHA-256 缓存戳，插件更新绝不覆盖用户图片。
 - **悬浮虎鲸通讯舱 + 底部海盐果冻坞**：左侧栏采用亮/暗双模式恒定深色黑胶高对比度设计；全部 12 枚导航键展开为底部悬浮果冻胶囊坞（支持在「调音台」切回侧舱键帽模式）。

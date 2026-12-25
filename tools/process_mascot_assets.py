@@ -126,11 +126,15 @@ def remove_dark_outer_bg(img: Image.Image, threshold: int = 34) -> Image.Image:
     return rgba
 
 
-def fit_standee_canvas(cutout: Image.Image, canvas_size: tuple[int, int] = (800, 1000), max_box: tuple[int, int] = (740, 930)) -> Image.Image:
+def fit_standee_canvas(cutout: Image.Image, canvas_size: tuple[int, int] = (800, 1000), max_box: tuple[int, int] = (680, 880)) -> Image.Image:
     bbox = cutout.getbbox()
     if bbox:
         cutout = cutout.crop(bbox)
-    cutout.thumbnail(max_box, Image.Resampling.LANCZOS)
+    sw, sh = cutout.size
+    if sw > 0 and sh > 0:
+        scale = min(max_box[0] / sw, max_box[1] / sh)
+        nw, nh = max(1, int(round(sw * scale))), max(1, int(round(sh * scale)))
+        cutout = cutout.resize((nw, nh), Image.Resampling.LANCZOS)
     canvas = Image.new("RGBA", canvas_size, (0, 0, 0, 0))
     ox = (canvas_size[0] - cutout.size[0]) // 2
     oy = (canvas_size[1] - cutout.size[1]) // 2
@@ -158,14 +162,15 @@ def smart_square_crop(img: Image.Image, cx_ratio: float, cy_ratio: float, box_ra
 
 
 def make_turnaround_sheet(front: Image.Image, back: Image.Image) -> Image.Image:
+    """Center-safe 1360x800 archival sheet:
+    Center zone x=405..955 (550px) stays fully visible inside a 3:4 portrait object-fit:cover card,
+    showing BOTH Front & Back chibi figures plus centered title without any clipped letters."""
     w, h = 1360, 800
-    bg = Image.new("RGBA", (w, h), (13, 17, 28, 255))
-    # Vertical-diagonal deep ocean backdrop
     grad = Image.new("RGBA", (2, 2))
-    grad.putpixel((0, 0), (14, 19, 32, 255))
-    grad.putpixel((1, 0), (20, 34, 62, 255))
-    grad.putpixel((0, 1), (16, 24, 44, 255))
-    grad.putpixel((1, 1), (26, 48, 88, 255))
+    grad.putpixel((0, 0), (13, 19, 34, 255))
+    grad.putpixel((1, 0), (20, 35, 66, 255))
+    grad.putpixel((0, 1), (15, 25, 48, 255))
+    grad.putpixel((1, 1), (26, 52, 94, 255))
     bg = grad.resize((w, h), Image.Resampling.BILINEAR)
     d = ImageDraw.Draw(bg)
     for y in range(40, h, 40):
@@ -173,22 +178,56 @@ def make_turnaround_sheet(front: Image.Image, back: Image.Image) -> Image.Image:
             d.ellipse((x - 1, y - 1, x + 1, y + 1), fill=(116, 204, 255, 38))
 
     f_title = _load_font(34, bold=True)
-    f_sub = _load_font(18, bold=False)
-    f_label = _load_font(20, bold=True)
+    f_sub = _load_font(17, bold=False)
+    f_label = _load_font(18, bold=True)
     f_hex = _load_font(15, bold=False)
+    f_chip = _load_font(16, bold=True)
 
-    d.text((64, 44), "ORCA · HYDROGEL  //  CHARACTER SPEC SHEET", font=f_title, fill=SNOW)
-    d.text((64, 92), "Default MIT Mascot Pack — Replace freely via custom_assets/", font=f_sub, fill=(148, 206, 255, 220))
+    # Center-safe header (fits inside x=405..955)
+    t_text = "ORCA · HYDROGEL"
+    s_text = "FRONT & BACK SPEC"
+    tb = d.textbbox((0, 0), t_text, font=f_title)
+    sb = d.textbbox((0, 0), s_text, font=f_sub)
+    d.text(((w - (tb[2] - tb[0])) // 2, 46), t_text, font=f_title, fill=SNOW)
+    d.text(((w - (sb[2] - sb[0])) // 2, 94), s_text, font=f_sub, fill=JELLY_CYAN)
 
-    cards = [(64, 150, 560, 690, "FRONT VIEW", front), (590, 150, 1086, 690, "BACK VIEW", back)]
-    for x1, y1, x2, y2, lbl, standee in cards:
-        d.rounded_rectangle((x1, y1, x2, y2), radius=28, fill=(22, 31, 50, 195), outline=(108, 204, 255, 105), width=2)
+    # Center-safe unified showcase stage (x=405..955, width 550px)
+    d.rounded_rectangle((402, 146, 958, 692), radius=30, fill=(20, 30, 50, 208), outline=(108, 204, 255, 130), width=2)
+    d.line([(680, 178), (680, 660)], fill=(112, 204, 255, 58), width=2)
+
+    views = [
+        (416, 176, 664, 622, "FRONT", front),
+        (696, 176, 944, 622, "BACK", back),
+    ]
+    for vx1, vy1, vx2, vy2, lbl, standee in views:
         st = standee.copy()
-        st.thumbnail((x2 - x1 - 48, y2 - y1 - 84), Image.Resampling.LANCZOS)
-        bg.alpha_composite(st, (x1 + ((x2 - x1) - st.size[0]) // 2, y1 + 18))
+        st_box = st.getbbox()
+        if st_box:
+            st = st.crop(st_box)
+        st.thumbnail((vx2 - vx1 - 8, vy2 - vy1 - 8), Image.Resampling.LANCZOS)
+        bg.alpha_composite(st, (vx1 + ((vx2 - vx1) - st.size[0]) // 2, vy1 + ((vy2 - vy1) - st.size[1]) // 2))
         d = ImageDraw.Draw(bg)
-        d.text((x1 + 26, y2 - 44), lbl, font=f_label, fill=JELLY_CYAN)
+        lb = d.textbbox((0, 0), lbl, font=f_label)
+        d.text(((vx1 + vx2 - (lb[2] - lb[0])) // 2, 642), lbl, font=f_label, fill=JELLY_CYAN)
 
+    # Left wing: archival spec card (visible in lightbox)
+    lx1, ly1, lx2, ly2 = 56, 146, 366, 692
+    d.rounded_rectangle((lx1, ly1, lx2, ly2), radius=26, fill=(20, 29, 48, 195), outline=(108, 204, 255, 92), width=2)
+    d.text((lx1 + 26, ly1 + 28), "SPEC SHEET", font=f_label, fill=AMBER_BRIGHT)
+    rows = [
+        ("MODEL", "ORCA-01"),
+        ("STYLE", "SEA-SALT HYDROGEL"),
+        ("VIEWS", "FRONT + BACK"),
+        ("FORMAT", "TRANSPARENT WEBP"),
+        ("LICENSE", "MIT OPEN SOURCE"),
+        ("CUSTOM", "./custom_assets/"),
+    ]
+    for idx, (k, v) in enumerate(rows):
+        ry = ly1 + 92 + idx * 72
+        d.text((lx1 + 26, ry), k, font=f_hex, fill=(138, 186, 232, 200))
+        d.text((lx1 + 26, ry + 22), v, font=f_chip, fill=SNOW)
+
+    # Right wing: palette swatches (visible in lightbox)
     swatches = [
         ("OBSIDIAN", "#121520", (18, 21, 32, 255)),
         ("SNOW FUR", "#F8FBFF", SNOW),
@@ -196,16 +235,18 @@ def make_turnaround_sheet(front: Image.Image, back: Image.Image) -> Image.Image:
         ("ICE CYAN", "#67DFFF", JELLY_CYAN),
         ("AMBER", "#E8A64B", AMBER),
     ]
-    px1, py1, px2, py2 = 1114, 150, 1296, 690
-    d.rounded_rectangle((px1, py1, px2, py2), radius=26, fill=(22, 31, 50, 195), outline=(232, 166, 75, 115), width=2)
-    d.text((px1 + 20, py1 + 22), "PALETTE", font=f_label, fill=AMBER_BRIGHT)
+    px1, py1, px2, py2 = 994, 146, 1304, 692
+    d.rounded_rectangle((px1, py1, px2, py2), radius=26, fill=(20, 29, 48, 195), outline=(232, 166, 75, 115), width=2)
+    d.text((px1 + 26, py1 + 28), "PALETTE", font=f_label, fill=AMBER_BRIGHT)
     for idx, (name, hx, col) in enumerate(swatches):
-        sy = py1 + 78 + idx * 84
-        d.rounded_rectangle((px1 + 20, sy, px1 + 66, sy + 46), radius=12, fill=col, outline=(255, 255, 255, 130), width=2)
-        d.text((px1 + 78, sy + 4), name, font=f_hex, fill=SNOW)
-        d.text((px1 + 78, sy + 26), hx, font=f_hex, fill=(168, 204, 240, 215))
+        sy = py1 + 92 + idx * 84
+        d.rounded_rectangle((px1 + 26, sy, px1 + 78, sy + 52), radius=14, fill=col, outline=(255, 255, 255, 130), width=2)
+        d.text((px1 + 94, sy + 6), name, font=f_chip, fill=SNOW)
+        d.text((px1 + 94, sy + 28), hx, font=f_hex, fill=(168, 204, 240, 215))
 
-    d.text((64, 732), "OWNHAILING_SKIN  ·  NON-INVASIVE MAIBOT WEBUI THEME  ·  MIT LICENSE", font=f_sub, fill=(140, 184, 224, 195))
+    ft = "OWNHAILING_SKIN  ·  NON-INVASIVE MAIBOT WEBUI THEME  ·  MIT LICENSE"
+    fb = d.textbbox((0, 0), ft, font=f_sub)
+    d.text(((w - (fb[2] - fb[0])) // 2, 732), ft, font=f_sub, fill=(140, 184, 224, 195))
     return bg.convert("RGB")
 
 

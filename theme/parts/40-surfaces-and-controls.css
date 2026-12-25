@@ -1,0 +1,402 @@
+/* OwnHaiLing_Skin — 虎鲸海盐自定义主题 — 40-surfaces-and-controls.css
+ * 全站卡片、会话列表（彻底修复白底白字与选中对比度）、MaisakaMonitor、果冻控件与移动端精修
+ */
+
+/* ============ 1. 选区与滚动条 ============ */
+html[data-hailin-theme='on'] ::selection {
+  background: rgba(56, 182, 255, 0.3);
+  color: hsl(var(--foreground));
+}
+
+html[data-hailin-theme='on'] * {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(62, 166, 255, 0.38) transparent;
+}
+
+html[data-hailin-theme='on'] ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+html[data-hailin-theme='on'] ::-webkit-scrollbar-thumb {
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(64, 178, 255, 0.52), rgba(232, 166, 75, 0.38)) border-box;
+  background-clip: padding-box;
+}
+
+/* ============ 2. 虎鲸鳍切圆角卡片、面板、弹窗 ============ */
+html[data-hailin-theme='on'] [data-dashboard-shell='true'] {
+  --board-module-bg: var(--hl-panel-bg);
+  --board-module-border: 1px solid var(--hl-panel-border);
+  --board-module-radius: 22px 22px 22px 8px;
+  --board-module-shadow: var(--hl-panel-shadow);
+  --board-screen-bg: var(--hl-screen-bg);
+  --board-screen-border: 1px solid var(--hl-panel-border);
+  --board-screen-radius: 14px;
+  --board-screen-padding: 0.75rem 0.9rem;
+}
+
+html[data-hailin-theme='on'] [data-board-module='true'],
+html[data-hailin-theme='on'] [data-dashboard-card='true']:not([data-card-variant='flat']) {
+  border-radius: 22px 22px 22px 8px !important;
+  border-color: var(--hl-panel-border) !important;
+  background-color: var(--hl-panel-bg) !important;
+  background-image: var(--hl-sheen) !important;
+  box-shadow: var(--hl-panel-shadow) !important;
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  transition: border-color 200ms ease, box-shadow 220ms ease, transform 200ms ease;
+}
+
+html[data-hailin-theme='on'] [data-board-module='true']:hover,
+html[data-hailin-theme='on'] [data-dashboard-card='true']:not([data-card-variant='flat']):hover {
+  border-color: var(--hl-panel-border-strong) !important;
+}
+
+/* 琥珀金模块编号铭牌（彻底兑现“琥珀金纹”设定） */
+html[data-hailin-theme='on'] [data-board-module-code='true'],
+html[data-hailin-theme='on'] [data-board-rule-code='true'] {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px !important;
+  border-radius: 999px !important;
+  background: var(--hl-code-bg) !important;
+  border: 1px solid var(--hl-code-border) !important;
+  color: var(--hl-code-ink) !important;
+  font-family: var(--typography-font-family-code);
+  font-size: 10.5px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.1em !important;
+}
+
+html[data-hailin-theme='on'] [data-board-screen='true'] {
+  border-radius: 14px !important;
+  border-color: var(--hl-panel-border) !important;
+  background-color: var(--hl-screen-bg) !important;
+}
+
+html[data-hailin-theme='on']
+  :is([data-dashboard-data-panel='true'], [data-dashboard-page-frame='true']) {
+  --surface-frame-bg: var(--hl-panel-bg);
+  --surface-data-bg: var(--hl-screen-bg);
+  --surface-radius: 20px;
+  --surface-line: var(--hl-panel-border);
+  --surface-frame-shadow: var(--hl-panel-shadow);
+  --list-hover-bg: rgba(47, 150, 255, 0.12);
+  border-radius: 22px 22px 22px 8px !important;
+}
+
+html[data-hailin-theme='on']
+  :is(
+    [data-dashboard-dialog-content='true'],
+    [data-dashboard-floating-content='true'],
+    [data-dashboard-select-content='true']
+  ) {
+  border-radius: 22px 22px 22px 10px !important;
+  border-color: var(--hl-panel-border-strong) !important;
+  background-color: var(--hl-panel-solid) !important;
+  box-shadow: 0 28px 68px -20px rgba(6, 12, 28, 0.65), inset 0 1.5px 0 var(--hl-panel-highlight) !important;
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+}
+
+/* ============ 3. 侧栏会话列表（彻底修复白底白图标与选中对比度） ============ */
+html[data-hailin-theme='on'] aside[data-observation-sidebar='true'] [data-observation-conversations-head='true'] {
+  color: #cfe6ff !important;
+}
+
+html[data-hailin-theme='on'] aside[data-observation-sidebar='true'] [data-observation-count='true'] {
+  background: rgba(232, 166, 75, 0.22) !important;
+  color: #f8c97a !important;
+  border: 1px solid rgba(232, 166, 75, 0.45) !important;
+  border-radius: 999px !important;
+  font-weight: 800 !important;
+}
+
+/* 统一深黑胶头像底色，彻底消灭白底白图标（如“白兰鸽子屋”） */
+html[data-hailin-theme='on'] aside[data-observation-sidebar='true'] [data-conversation-avatar='true'] {
+  background: linear-gradient(145deg, #25304a, #171e30) !important;
+  color: #e4f3ff !important;
+  border: 1px solid rgba(116, 204, 255, 0.3) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+}
+html[data-hailin-theme='on'] aside[data-observation-sidebar='true'] [data-conversation-avatar='true'] svg {
+  color: #a9d9ff !important;
+}
+
+/* 未选中会话项：清爽可读 */
+html[data-hailin-theme='on'] aside[data-observation-sidebar='true'] [data-conversation-item='true'] {
+  border-radius: 15px 15px 15px 6px !important;
+  border: 1px solid transparent !important;
+  color: #dbeafe !important;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+html[data-hailin-theme='on'] aside[data-observation-sidebar='true'] [data-conversation-item='true'] [data-conversation-item-heading='true'] strong {
+  color: #f1f7ff !important;
+}
+html[data-hailin-theme='on'] aside[data-observation-sidebar='true'] [data-conversation-item='true'] [data-conversation-item-preview='true'] {
+  color: #93b0d2 !important;
+}
+html[data-hailin-theme='on'] aside[data-observation-sidebar='true'] [data-conversation-item='true']:not([data-selected='true']):hover {
+  background: rgba(56, 152, 248, 0.16) !important;
+  border-color: rgba(116, 204, 255, 0.24) !important;
+}
+
+/* 选中会话项：虎鲸雪白肚皮高反差胶囊（对比度 >12:1） */
+html[data-hailin-theme='on'] aside[data-observation-sidebar='true'] [data-conversation-item='true'][data-selected='true'] {
+  position: relative;
+  border: 1px solid #8bd8ff !important;
+  border-radius: 16px 16px 16px 6px !important;
+  background: linear-gradient(95deg, #ffffff 0%, #eaf6ff 100%) !important;
+  color: #101624 !important;
+  box-shadow:
+    0 10px 22px -10px rgba(56, 182, 255, 0.65),
+    inset 4px 0 0 #268df7 !important;
+}
+html[data-hailin-theme='on'] aside[data-observation-sidebar='true'] [data-conversation-item='true'][data-selected='true'] [data-conversation-item-heading='true'] strong {
+  color: #0e1320 !important;
+  font-weight: 800 !important;
+}
+html[data-hailin-theme='on'] aside[data-observation-sidebar='true'] [data-conversation-item='true'][data-selected='true'] [data-conversation-item-heading='true'] > :not(strong) {
+  color: #215ea8 !important;
+}
+html[data-hailin-theme='on'] aside[data-observation-sidebar='true'] [data-conversation-item='true'][data-selected='true'] [data-conversation-item-preview='true'] {
+  color: #35557a !important;
+}
+html[data-hailin-theme='on'] aside[data-observation-sidebar='true'] [data-conversation-item='true'][data-selected='true'] [data-conversation-item-status='true'],
+html[data-hailin-theme='on'] aside[data-observation-sidebar='true'] [data-conversation-item='true'][data-selected='true'] [data-conversation-item-actions='true'] button,
+html[data-hailin-theme='on'] aside[data-observation-sidebar='true'] [data-conversation-item='true'][data-selected='true'] [data-conversation-item-actions='true'] svg {
+  color: #1754a8 !important;
+}
+html[data-hailin-theme='on'] aside[data-observation-sidebar='true'] [data-conversation-item='true'][data-selected='true']:hover {
+  background: linear-gradient(95deg, #ffffff 0%, #ddf0ff 100%) !important;
+}
+
+/* ============ 4. 首页快捷输入舱、聊天气泡与 MaisakaMonitor ============ */
+html[data-hailin-theme='on'] [data-observation-composer='true'] {
+  border-radius: 999px !important;
+  border: 1.5px solid var(--hl-panel-border-strong) !important;
+  background: var(--hl-panel-bg) !important;
+  box-shadow: var(--hl-panel-shadow) !important;
+  backdrop-filter: blur(18px);
+}
+
+html[data-hailin-theme='on'] [data-observation-send='true'] {
+  border-radius: 999px !important;
+  background: var(--primary-gradient) !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  box-shadow: 0 8px 20px -8px rgba(38, 138, 250, 0.75), inset 0 1.5px 0 rgba(255, 255, 255, 0.4) !important;
+}
+
+/* 顶部资讯条磨砂胶囊化 */
+html[data-hailin-theme='on'] [data-observation-news-strip='true'] {
+  padding: 2px 10px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--hl-panel-border) !important;
+  background: var(--hl-panel-bg) !important;
+  backdrop-filter: blur(12px);
+}
+
+/* 统一替换生硬的蓝色双白方框 Bot 默认头像（含首页快捷输入舱与无真实 img 时的默认 Bot 头像）为角色专属头像 */
+html[data-hailin-theme='on'] [data-conversation-bot-mark='true'],
+html[data-hailin-theme='on'] [data-observation-composer='true'] [data-conversation-avatar='true'],
+html[data-hailin-theme='on'] [data-observation-sidebar='true'] [data-conversation-avatar='true']:not(:has(img)) {
+  background: #172034 var(--hl-avatar-joy) 50% 25% / cover no-repeat !important;
+  border: 1.5px solid rgba(116, 204, 255, 0.55) !important;
+  border-radius: 34% 34% 34% 12% !important;
+  box-shadow: 0 4px 12px -6px rgba(45, 160, 255, 0.65) !important;
+}
+html[data-hailin-theme='on'] [data-conversation-bot-mark='true'] > *,
+html[data-hailin-theme='on'] [data-observation-composer='true'] [data-conversation-avatar='true'] > *,
+html[data-hailin-theme='on'] [data-observation-sidebar='true'] [data-conversation-avatar='true']:not(:has(img)) > * {
+  opacity: 0 !important;
+}
+html[data-hailin-theme='on'][data-hailin-pose='wink'] [data-conversation-bot-mark='true'],
+html[data-hailin-theme='on'][data-hailin-pose='wink'] [data-observation-composer='true'] [data-conversation-avatar='true'],
+html[data-hailin-theme='on'][data-hailin-pose='wink'] [data-observation-sidebar='true'] [data-conversation-avatar='true']:not(:has(img)) {
+  background-image: var(--hl-avatar-wink) !important;
+}
+html[data-hailin-theme='on'][data-hailin-pose='smug'] [data-conversation-bot-mark='true'],
+html[data-hailin-theme='on'][data-hailin-pose='smug'] [data-observation-composer='true'] [data-conversation-avatar='true'],
+html[data-hailin-theme='on'][data-hailin-pose='smug'] [data-observation-sidebar='true'] [data-conversation-avatar='true']:not(:has(img)) {
+  background-image: var(--hl-avatar-smug) !important;
+}
+
+/* 聊天空状态温和品牌引导 */
+html[data-hailin-theme='on'] [data-chat-workspace='true'] [data-conversation-messages='true']:has([data-observation-empty='true']),
+html[data-hailin-theme='on'] [data-observation-empty='true'] {
+  background-image: radial-gradient(circle at 50% 42%, rgba(47, 150, 255, 0.08), transparent 46%);
+}
+
+/* 禁用发送按钮对比度优化 */
+html[data-hailin-theme='on'] .dashboard-button--default:disabled {
+  background: rgba(116, 138, 174, 0.22) !important;
+  border-color: rgba(140, 165, 205, 0.28) !important;
+  color: rgba(218, 232, 252, 0.62) !important;
+  box-shadow: none !important;
+}
+html.light[data-hailin-theme='on'] .dashboard-button--default:disabled,
+html[data-hailin-theme='on']:not(.dark) .dashboard-button--default:disabled {
+  background: rgba(180, 198, 224, 0.42) !important;
+  color: rgba(45, 68, 102, 0.6) !important;
+}
+
+/* ============ 5. 海盐果冻肉垫按钮、开关、输入框与 Tab ============ */
+html[data-hailin-theme='on'] .dashboard-button--default {
+  border-radius: 14px !important;
+  border: 1px solid rgba(130, 212, 255, 0.58) !important;
+  background: linear-gradient(135deg, #1b6ce3 0%, #258ef5 56%, #36a9f8 100%) !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  text-shadow: 0 1px 2px rgba(10, 42, 106, 0.35);
+  box-shadow:
+    0 10px 22px -10px rgba(27, 108, 227, 0.8),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.4) !important;
+  transition: transform 180ms cubic-bezier(0.22, 1.3, 0.36, 1), box-shadow 180ms ease;
+}
+
+html[data-hailin-theme='on'] .dashboard-button--default:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow:
+    0 14px 28px -10px rgba(42, 152, 255, 0.92),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.62) !important;
+  color: #ffffff !important;
+}
+
+html[data-hailin-theme='on'] .dashboard-button--outline {
+  border-radius: 13px !important;
+  border-color: var(--hl-panel-border-strong) !important;
+  background-color: var(--hl-panel-bg) !important;
+}
+
+html[data-hailin-theme='on'] .dashboard-button--outline:hover:not(:disabled) {
+  border-color: var(--hl-jelly-blue) !important;
+  background-color: rgba(47, 150, 255, 0.12) !important;
+}
+
+html[data-hailin-theme='on']
+  :is([data-dashboard-input='true'], [data-dashboard-select-trigger='true'], [data-dashboard-textarea='true']) {
+  border-radius: 13px !important;
+  border-color: var(--hl-panel-border-strong) !important;
+  background-color: var(--hl-input-bg) !important;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+html[data-hailin-theme='on']
+  :is([data-dashboard-input='true'], [data-dashboard-select-trigger='true'], [data-dashboard-textarea='true']):focus-visible {
+  border-color: var(--hl-jelly-blue) !important;
+  box-shadow: 0 0 0 3px rgba(47, 150, 255, 0.2) !important;
+}
+
+html[data-hailin-theme='on'] [data-dashboard-switch='true'][data-state='checked'] {
+  background: linear-gradient(135deg, #2580f2, #5ac8ff) !important;
+  box-shadow: 0 4px 12px -4px rgba(47, 150, 255, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+}
+html[data-hailin-theme='on'] [data-dashboard-switch='true'] [data-dashboard-switch-thumb='true'] {
+  background: #ffffff !important;
+  box-shadow: 0 2px 6px rgba(10, 20, 40, 0.32) !important;
+}
+
+html[data-hailin-theme='on'] [data-dashboard-tabs-list='true'] {
+  border-radius: 14px !important;
+  border: 1px solid var(--hl-panel-border) !important;
+  background: var(--hl-screen-bg) !important;
+}
+
+html[data-hailin-theme='on'] [data-dashboard-tabs-trigger='true'][data-state='active'] {
+  border-radius: 11px !important;
+  background: linear-gradient(135deg, #1b6ce3, #2d95f5) !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  text-shadow: 0 1px 2px rgba(10, 42, 106, 0.35);
+  box-shadow: 0 6px 14px -8px rgba(27, 108, 227, 0.78) !important;
+}
+
+/* 外观页主题风格卡片特殊视觉 */
+html[data-hailin-theme='on'] #hailin-theme-style-card {
+  border-radius: 18px 18px 18px 7px !important;
+  border-color: rgba(232, 166, 75, 0.55) !important;
+  background:
+    radial-gradient(ellipse 80% 100% at 100% 0%, rgba(56, 178, 255, 0.16), transparent 60%),
+    var(--hl-panel-bg) !important;
+}
+#hailin-theme-style-card .hailin-card-icon {
+  background: #141926 !important;
+  border-color: rgba(116, 204, 255, 0.45) !important;
+  color: #7ee2ff !important;
+}
+#hailin-theme-style-card .hailin-card-icon svg {
+  color: #7ee2ff !important;
+}
+
+/* 移动端玻璃统一化 & 390px Bento 单列防挤压重排 */
+@media (max-width: 1023px) {
+  html[data-hailin-theme='on'] .m-glass,
+  html[data-hailin-theme='on'] .m-glass-menu,
+  html[data-hailin-theme='on'] .m-glass-mobile {
+    --m-glass-bg: rgba(18, 22, 34, 0.9) !important;
+    --m-glass-menu-bg: rgba(18, 22, 34, 0.94) !important;
+    background: rgba(18, 22, 34, 0.9) !important;
+    border-color: rgba(116, 204, 255, 0.3) !important;
+    color: #eef6ff !important;
+    box-shadow:
+      0 14px 32px -12px rgba(6, 12, 26, 0.7),
+      inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+    backdrop-filter: blur(20px) saturate(155%) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(155%) !important;
+  }
+
+  html[data-hailin-theme='on'] [data-mobile-tabbar='true'] [data-active='true'] {
+    color: #6cd8ff !important;
+  }
+}
+
+@media (max-width: 640px) {
+  /* 彻底修复 390px 窄屏两列挤压导致的竖排断字与 KEYS 空盒子 */
+  html[data-hailin-theme='on'] [data-observation-home='true'] {
+    padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  html[data-hailin-theme='on'] [data-observation-home='true'] [data-board-grid='true'] {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-auto-rows: auto !important;
+    gap: 12px !important;
+  }
+  html[data-hailin-theme='on'] [data-observation-home='true'] [data-board-module='true'] {
+    grid-column: 1 / -1 !important;
+    grid-row: auto !important;
+    min-width: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+  }
+  html[data-hailin-theme='on'] [data-observation-home='true'] [data-board-module='true'] * {
+    word-break: keep-all;
+  }
+  html[data-hailin-theme='on'] [data-observation-home='true'] [data-observation-shortcut='true'],
+  html[data-hailin-theme='on'] [data-observation-home='true'] [data-board-module='true'] a,
+  html[data-hailin-theme='on'] [data-observation-home='true'] [data-board-module='true'] button {
+    min-width: 0;
+  }
+  html[data-hailin-theme='on'] [data-observation-home='true'] [data-observation-shortcut='true'] span,
+  html[data-hailin-theme='on'] [data-observation-home='true'] [data-board-label='true'] {
+    display: inline-block !important;
+    white-space: nowrap !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* 避免低版本浏览器把 Tailwind shadow-2xl 压成灰雾 */
+html[data-hailin-theme='on'] [data-dashboard-badge='true'] {
+  border-radius: 999px !important;
+  font-weight: 700;
+}
+
+html[data-hailin-theme='on'] [data-dashboard-chart-tooltip='true'],
+html[data-hailin-theme='on'] .recharts-default-tooltip {
+  border-radius: 14px !important;
+  border-color: var(--hl-panel-border-strong) !important;
+  background-color: var(--hl-panel-solid) !important;
+  box-shadow: var(--hl-panel-shadow) !important;
+}

@@ -2,6 +2,21 @@
 
 All notable changes to **OwnHaiLing_Skin** will be documented in this file.
 
+## [1.0.1] - 2026-12-25
+
+### Changed
+- 收敛主题激活与跨主题边界（响应 `Mai-with-u/plugin-repo#2165`）：
+  - `config.py` 中 `auto_activate` 默认值改为 `false`；首次访问默认不自动接管、不写入 `localStorage` 或改写 `maibot-theme-mode`。
+  - 移除 `theme/own-hailing-theme.js` 中的 `deactivateCompetitors()` 以及对 `cv-theme`、`hyperos4`、`efMotion` 的写入/属性修改。
+  - 移除 `theme/parts/10-atmosphere.css` 中隐藏 `#hyperos4-panel` 的规则。
+  - 移除 `plugin.py` 中硬编码清理的旧版私有标签 `hailin-theme-style` 与 `hailin-theme-script`，并移除旧全局 `__HAILIN_THEME_BOOT__` 兜底。
+  - 取消启动阶段自动 `PATCH /api/host/settings/appearance`；仅在用户主动点击「虎鲸海盐」风格卡时备份并同步 `webui_style`，再次点击停用时自动回滚原值。
+  - 切换其他风格卡时跳过服务端 `webui_style` 与 `maibot-theme-dashboard-style` 回滚，避免与目标风格卡产生竞态。
+  - 停用时清理写入到 `document.documentElement.style` 的 `--hl-*` 内联 CSS 变量；保留对 `1.0.0` 旧版 `hailin-theme.prev-mode` 备份的兼容恢复。
+- 安全与文档完善：
+  - 重构 `syncAuthStage()` 与 `syncHomeAtelier()` 的 DOM 构建逻辑，避免将 `brandName`、`postmarkCode` 与 `cardTitles` 等配置项直接拼入 `innerHTML`。
+  - 更新 `_manifest.json`、`plugin.py`、`config.py` 与 `README.md`，如实说明对宿主 `dashboard/dist` 的静态注入范围，并补充未经停用直接删除目录后的手动还原步骤。
+
 ## [1.0.0] - 2026-12-25
 
 ### Added

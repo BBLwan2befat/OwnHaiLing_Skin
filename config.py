@@ -2,7 +2,7 @@ from typing import Literal
 
 from maibot_sdk import Field, PluginConfigBase
 
-SUPPORTED_CONFIG_VERSION = "1.0.0"
+SUPPORTED_CONFIG_VERSION = "1.0.1"
 
 
 class PluginSectionConfig(PluginConfigBase):
@@ -12,18 +12,18 @@ class PluginSectionConfig(PluginConfigBase):
 
     enabled: bool = Field(
         default=True,
-        description="是否注入 OwnHaiLing 虎鲸海盐主题；关闭后移除注入并恢复官方界面",
+        description="是否向宿主 dashboard/dist 注入 OwnHaiLing 虎鲸海盐主题资源；关闭并保存后会自动移除 index.html 注入标签并删除 own-hailing-theme/ 目录",
         json_schema_extra={
             "label": "启用主题",
-            "hint": "关闭后移除样式、脚本与资源，刷新页面即可恢复官方外观",
+            "hint": "关闭并保存后会自动移除 dashboard/dist/index.html 中的注入标签并删除 own-hailing-theme/ 资源目录，刷新页面恢复官方外观",
             "i18n": {
                 "zh-CN": {
                     "label": "启用主题",
-                    "hint": "关闭后移除注入，刷新页面恢复官方外观",
+                    "hint": "关闭后移除注入标签与 own-hailing-theme/ 资源目录，刷新页面恢复官方外观",
                 },
                 "en-US": {
                     "label": "Enable theme",
-                    "hint": "Removes the injection; reload WebUI to restore the official look",
+                    "hint": "Removes injected tags from dashboard/dist/index.html and deletes own-hailing-theme/; reload WebUI to restore the official look",
                 },
             },
         },
@@ -156,19 +156,19 @@ class AppearanceSectionConfig(PluginConfigBase):
     __ui_order__ = 2
 
     auto_activate: bool = Field(
-        default=True,
-        description="首次打开 WebUI 时默认启用本主题；用户手动切换过的选择优先",
+        default=False,
+        description="默认关闭，需用户在「设置 → 外观」主动点击「虎鲸海盐」风格卡启用；开启后仅影响尚未做出选择的浏览器，手动切换始终优先",
         json_schema_extra={
             "label": "首次默认启用",
-            "hint": "首次访问自动启用本主题；之后以浏览器中卡片选择为准",
+            "hint": "默认关闭（推荐），需在「设置 → 外观」点击风格卡启用；开启后仅影响未做选择的浏览器，手动切换始终优先",
             "i18n": {
                 "zh-CN": {
                     "label": "首次默认启用",
-                    "hint": "首次访问自动启用本主题，后续以卡片选择为准",
+                    "hint": "默认关闭，请在「设置 → 外观」主动点击风格卡启用；开启后仅影响未做选择的浏览器",
                 },
                 "en-US": {
                     "label": "Auto-enable on first visit",
-                    "hint": "Only applies until a style card is chosen",
+                    "hint": "Off by default; select the card in Settings → Appearance to enable. When enabled, only affects browsers with no prior choice",
                 },
             },
         },

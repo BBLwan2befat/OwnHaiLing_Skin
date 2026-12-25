@@ -133,11 +133,6 @@ html[data-hailin-theme='on'] body > #root {
   z-index: 1;
 }
 
-/* 隐藏竞品残留浮层 */
-html[data-hailin-theme='on'] #hyperos4-panel {
-  display: none !important;
-}
-
 /* 静谧模式与系统减少动效 */
 html[data-hailin-theme='on'][data-hailin-motion='calm'] .hailin-skin-atmosphere *,
 html[data-hailin-theme='on'][data-hailin-motion='calm'] .hailin-home-atelier *,

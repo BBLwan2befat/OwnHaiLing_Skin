@@ -1,7 +1,10 @@
 """OwnHaiLing_Skin：可自定义角色立绘与品牌名的 MaiBot WebUI 虎鲸海盐主题插件。
 
-特性：
-- 非侵入式向 dashboard dist 注入受控 CSS / JS / WebP 资源，停用或卸载即无损还原；
+特性与边界说明：
+- 因宿主暂未提供官方主题扩展槽，加载时会向宿主 dashboard/dist（含 maibot_dashboard.get_dist_path()）
+  写入 own-hailing-theme/ 静态资源目录，并改写 index.html 注入受控 CSS / JS 标签与 data-hailin-* 属性；
+- 在 WebUI 中停用（enabled=false）或卸载（触发 on_unload）会自动清理注入与资源目录；
+  若未经停用直接删除插件目录，不会触发 on_unload，手动还原步骤见 README.md；
 - 支持 custom_assets/ 目录（或 config.persona.custom_assets_dir）一键放入 PNG/JPG/WebP 覆盖默认形象；
 - 自动将非 WebP 图片转码为保留透明通道的 WebP，并以内容 SHA-256 摘要生成 ?v= 缓存戳。
 """
@@ -32,12 +35,9 @@ logger = logging.getLogger(__name__)
 STYLE_ID = "own-hailing-theme-style"
 SCRIPT_ID = "own-hailing-theme-script"
 PLUGIN_ID = "github.BBLwan2befat.OwnHaiLing_Skin"
-# 卸载/迁移时一并清理旧版私有主题标签，避免重复注入
-_ALL_STYLE_IDS = (STYLE_ID, "hailin-theme-style")
-_ALL_SCRIPT_IDS = (SCRIPT_ID, "hailin-theme-script")
-_STYLE_RES = [re.compile(rf"\n?<style id=\"{re.escape(sid)}\"[^>]*>.*?</style>", re.S) for sid in _ALL_STYLE_IDS]
-_SCRIPT_RES = [re.compile(rf"\n?<script id=\"{re.escape(sid)}\"[^>]*>.*?</script>", re.S) for sid in _ALL_SCRIPT_IDS]
-HTML_ATTR_RE = re.compile(r"\s+data-hailin-(?:theme|glow|motion|char|nav|hero|pose)=\"[^\"]*\"")
+_STYLE_RE = re.compile(rf"\n?<style id=\"{re.escape(STYLE_ID)}\"[^>]*>.*?</style>", re.S)
+_SCRIPT_RE = re.compile(rf"\n?<script id=\"{re.escape(SCRIPT_ID)}\"[^>]*>.*?</script>", re.S)
+HTML_ATTR_RE = re.compile(r"\s+data-hailin-(?:theme|nav|hero|pose|motion)=\"[^\"]*\"")
 HTML_TAG_RE = re.compile(r"<html\b[^>]*>", re.I)
 
 PLUGIN_DIR = Path(__file__).parent
@@ -221,10 +221,8 @@ class OwnHaiLingThemePlugin(MaiBotPlugin):
 
     @staticmethod
     def _strip_injections(html: str) -> str:
-        for pat in _STYLE_RES:
-            html = pat.sub("", html)
-        for pat in _SCRIPT_RES:
-            html = pat.sub("", html)
+        html = _STYLE_RE.sub("", html)
+        html = _SCRIPT_RE.sub("", html)
         match = HTML_TAG_RE.search(html)
         if match:
             tag = HTML_ATTR_RE.sub("", match.group(0))

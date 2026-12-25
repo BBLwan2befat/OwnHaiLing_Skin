@@ -1,14 +1,15 @@
 /* OwnHaiLing_Skin — 虎鲸海盐自定义主题运行时引擎
- * - 第四张界面风格卡（互斥切换与无损还原）
+ * - 第四张界面风格卡（默认不自动接管，需用户在「设置 → 外观」主动点击启用）
+ * - 不写入或修改任何其他第三方主题的 localStorage / DOM 状态
  * - 支持通过插件配置（BOOT）或本地调音台自定义角色名、副标题、邮戳与立绘
- * - 实时同步专属 ColorTokens 至 maibot-theme-style-overrides（消灭默认紫色 accent）
- * - 自动启用 Dock 3 行全展开布局并备份用户原偏好
+ * - 实时同步专属 ColorTokens 至 maibot-theme-style-overrides 并备份原偏好
+ * - 启动阶段不自动调用 PATCH /api/host/settings/appearance；仅主动点击风格卡时同步并备份 webui_style，停用时回滚原值
  * - 赛璐璐水花背景、双栏 2.5D 邮票登录台、首页四卡手账画报、内嵌调音台与高清灯箱
  */
 (function () {
   'use strict'
 
-  var BOOT = window.__OWN_HAILING_BOOT__ || window.__HAILIN_THEME_BOOT__ || {}
+  var BOOT = window.__OWN_HAILING_BOOT__ || {}
   var CARD_ID = 'hailin-theme-style-card'
   var ATMO_ID = 'hailin-theme-atmosphere'
   var AUTH_STAGE_ID = 'hailin-auth-stage'
@@ -27,11 +28,12 @@
   var MOTION_KEY = 'hailin-theme.motion'
   var ART_KEY = 'hailin-theme.selected-art'
 
+  var PREV_DASHBOARD_STYLE_KEY = 'hailin-theme.prev-dashboard-style'
+  var PREV_WEBUI_STYLE_KEY = 'hailin-theme.prev-webui-style'
   var PREV_MODE_KEY = 'hailin-theme.prev-mode'
   var PREV_ACCENT_KEY = 'hailin-theme.prev-accent'
   var PREV_OVERRIDES_KEY = 'hailin-theme.prev-overrides'
   var PREV_SETTINGS_LAYOUT_KEY = 'hailin-theme.prev-settings-layout'
-  var RELOAD_GUARD = 'hailin-theme.reload-guard'
 
   var SETTINGS_LAYOUT_KEY = 'maibot-observation-settings-layout'
   var OVERRIDES_KEY = 'maibot-theme-style-overrides'
@@ -40,7 +42,7 @@
   var DEFAULT_ACCENT = '112.7 40.2% 47.8%'
   var TARGET_STYLE = 0
   var ASSET_BASE = BOOT.assetBase || '/own-hailing-theme/'
-  var ASSET_VER = BOOT.assetVer ? '?v=' + BOOT.assetVer : '?v=1.0.0'
+  var ASSET_VER = BOOT.assetVer ? '?v=' + BOOT.assetVer : '?v=1.0.1'
   var BRAND_KEY = 'own-hailing-theme.brand-name'
   var DEFAULT_BRAND_NAME = String(BOOT.brandName || '海盐虎鲸').trim() || '海盐虎鲸'
   var BRAND_SUB = String(BOOT.brandSubtitle || 'ORCA · HYDROGEL').trim() || 'ORCA · HYDROGEL'
@@ -253,16 +255,6 @@
     return y + '.' + m + '.' + day
   }
 
-  function deactivateCompetitors() {
-    writeStorage('cv-theme.style-active', '0')
-    writeStorage('hyperos4-theme.style-active', '0')
-    var root = document.documentElement
-    root.setAttribute('data-cv-theme', 'off')
-    root.dataset.hyperos4 = 'off'
-    root.dataset.hyperos4Dock = 'off'
-    root.dataset.efMotion = 'calm'
-  }
-
   function applyBrandVars() {
     var root = document.documentElement
     var name = getBrandName()
@@ -272,6 +264,15 @@
     root.style.setProperty('--hl-avatar-joy', "url('" + ASSET_BASE + 'avatar-joy.webp' + ASSET_VER + "')")
     root.style.setProperty('--hl-avatar-wink', "url('" + ASSET_BASE + 'avatar-wink.webp' + ASSET_VER + "')")
     root.style.setProperty('--hl-avatar-smug', "url('" + ASSET_BASE + 'avatar-smug.webp' + ASSET_VER + "')")
+  }
+
+  function clearBrandVars() {
+    var root = document.documentElement
+    root.style.removeProperty('--hl-brand-title')
+    root.style.removeProperty('--hl-brand-subtitle')
+    root.style.removeProperty('--hl-avatar-joy')
+    root.style.removeProperty('--hl-avatar-wink')
+    root.style.removeProperty('--hl-avatar-smug')
   }
 
   function applyAttrs() {
@@ -285,6 +286,8 @@
     if (isOn) {
       root.dataset.dashboardStyle = 'modern'
       applyBrandVars()
+    } else {
+      clearBrandVars()
     }
   }
 
@@ -329,11 +332,13 @@
   }
 
   function rememberPreferences() {
-    if (readStorage(PREV_MODE_KEY) === null) {
-      writeStorage(PREV_MODE_KEY, readStorage('maibot-theme-mode') || 'system')
+    if (readStorage(PREV_DASHBOARD_STYLE_KEY) === null) {
+      var ds = readStorage('maibot-theme-dashboard-style')
+      writeStorage(PREV_DASHBOARD_STYLE_KEY, ds !== null ? ds : '__NULL__')
     }
     if (readStorage(PREV_ACCENT_KEY) === null) {
-      writeStorage(PREV_ACCENT_KEY, readStorage('maibot-theme-accent') || DEFAULT_ACCENT)
+      var ac = readStorage('maibot-theme-accent')
+      writeStorage(PREV_ACCENT_KEY, ac !== null ? ac : '__NULL__')
     }
     if (readStorage(PREV_OVERRIDES_KEY) === null) {
       var ov = readStorage(OVERRIDES_KEY)
@@ -347,25 +352,32 @@
 
   function applyHailinPreferences() {
     writeStorage('maibot-theme-dashboard-style', 'modern')
-    var mode = readStorage('maibot-theme-mode')
-    if (!mode || mode === 'system') {
-      writeStorage('maibot-theme-mode', 'dark')
-    }
     syncColorOverrides(true)
     ensureDockSettingsRows()
   }
 
-  function restorePreferences() {
+  function restorePreferences(restoreDashboardStyle) {
+    var prevDashboardStyle = readStorage(PREV_DASHBOARD_STYLE_KEY)
     var prevMode = readStorage(PREV_MODE_KEY)
     var prevAccent = readStorage(PREV_ACCENT_KEY)
     var prevOverrides = readStorage(PREV_OVERRIDES_KEY)
     var prevSettings = readStorage(PREV_SETTINGS_LAYOUT_KEY)
+    removeStorage(PREV_DASHBOARD_STYLE_KEY)
     removeStorage(PREV_MODE_KEY)
     removeStorage(PREV_ACCENT_KEY)
     removeStorage(PREV_OVERRIDES_KEY)
     removeStorage(PREV_SETTINGS_LAYOUT_KEY)
-    writeStorage('maibot-theme-mode', prevMode || 'system')
-    writeStorage('maibot-theme-accent', prevAccent || DEFAULT_ACCENT)
+    if (restoreDashboardStyle !== false && prevDashboardStyle !== null) {
+      if (prevDashboardStyle === '__NULL__') removeStorage('maibot-theme-dashboard-style')
+      else writeStorage('maibot-theme-dashboard-style', prevDashboardStyle)
+    }
+    // 兼容清理 1.0.0 旧版本遗留的明暗模式备份
+    if (prevMode !== null) {
+      writeStorage('maibot-theme-mode', prevMode || 'system')
+    }
+    if (prevAccent === '__NULL__') removeStorage('maibot-theme-accent')
+    else if (prevAccent !== null) writeStorage('maibot-theme-accent', prevAccent)
+    else writeStorage('maibot-theme-accent', DEFAULT_ACCENT)
     if (prevOverrides === '__NULL__' || prevOverrides === null) removeStorage(OVERRIDES_KEY)
     else writeStorage(OVERRIDES_KEY, prevOverrides)
     if (prevSettings === '__NULL__' || prevSettings === null) removeStorage(SETTINGS_LAYOUT_KEY)
@@ -375,9 +387,8 @@
 
   ;(function initPreference() {
     if (readStorage(ACTIVE_KEY) === null) {
-      writeStorage(ACTIVE_KEY, BOOT.autoActivate === false ? '0' : '1')
-      if (active()) {
-        deactivateCompetitors()
+      if (BOOT.autoActivate === true) {
+        writeStorage(ACTIVE_KEY, '1')
         rememberPreferences()
         applyHailinPreferences()
       }
@@ -470,25 +481,44 @@
       var stage = el('section', 'hailin-auth-stage')
       stage.id = AUTH_STAGE_ID
       stage.setAttribute('aria-label', brand + ' 邮票展示卡')
-      var d = ''
-      for (var i = 0; i < 10; i++) d += '<b></b>'
-      stage.innerHTML =
-        '<div class="hailin-auth-stage__frame">' +
-        '<img class="hailin-auth-stage__img" src="' + ASSET_BASE + 'stamp-card.webp' + ASSET_VER + '" alt="' + brand + ' 邮票插画" />' +
-        '<div class="hailin-auth-stage__rail" aria-hidden="true"><span>✦</span><i></i><i></i><i></i><i></i><i></i><span>✦</span></div>' +
-        '</div>' +
-        '<div class="hailin-auth-stage__postmark" aria-hidden="true">OWN<span>' + POSTMARK_CODE.replace(/</g, '&lt;') + '</span>' + todayStamp() + '</div>' +
-        '<div class="hailin-auth-stage__caption">' +
-        '<div>' +
-        '<div class="hailin-auth-stage__title"></div>' +
-        '<div class="hailin-auth-stage__tags">' +
-        '<span>ORCA</span><span class="hl-tag-blue">HYDROGEL</span><span class="hl-tag-amber">AMBER CLAW</span>' +
-        '</div>' +
-        '</div>' +
-        '<div class="hailin-auth-stage__diamonds" aria-hidden="true">' + d + '</div>' +
-        '</div>'
-      var capTitle = stage.querySelector('.hailin-auth-stage__title')
-      if (capTitle) capTitle.textContent = brand + ' · 虎鲸海盐观测站'
+
+      var frame = el('div', 'hailin-auth-stage__frame')
+      var stageImg = el('img', 'hailin-auth-stage__img')
+      stageImg.src = ASSET_BASE + 'stamp-card.webp' + ASSET_VER
+      stageImg.alt = brand + ' 邮票插画'
+      frame.appendChild(stageImg)
+
+      var rail = el('div', 'hailin-auth-stage__rail')
+      rail.setAttribute('aria-hidden', 'true')
+      rail.appendChild(el('span', '', '✦'))
+      for (var r = 0; r < 5; r++) rail.appendChild(el('i'))
+      rail.appendChild(el('span', '', '✦'))
+      frame.appendChild(rail)
+      stage.appendChild(frame)
+
+      var postmark = el('div', 'hailin-auth-stage__postmark')
+      postmark.setAttribute('aria-hidden', 'true')
+      postmark.appendChild(document.createTextNode('OWN'))
+      postmark.appendChild(el('span', '', POSTMARK_CODE))
+      postmark.appendChild(document.createTextNode(todayStamp()))
+      stage.appendChild(postmark)
+
+      var caption = el('div', 'hailin-auth-stage__caption')
+      var capLeft = el('div')
+      capLeft.appendChild(el('div', 'hailin-auth-stage__title', brand + ' · 虎鲸海盐观测站'))
+      var tags = el('div', 'hailin-auth-stage__tags')
+      tags.appendChild(el('span', '', 'ORCA'))
+      tags.appendChild(el('span', 'hl-tag-blue', 'HYDROGEL'))
+      tags.appendChild(el('span', 'hl-tag-amber', 'AMBER CLAW'))
+      capLeft.appendChild(tags)
+      caption.appendChild(capLeft)
+
+      var diamonds = el('div', 'hailin-auth-stage__diamonds')
+      diamonds.setAttribute('aria-hidden', 'true')
+      for (var i = 0; i < 10; i++) diamonds.appendChild(el('b'))
+      caption.appendChild(diamonds)
+      stage.appendChild(caption)
+
       page.insertBefore(stage, card)
     }
 
@@ -496,16 +526,16 @@
       var brandPass = getBrandName()
       var pass = el('div', 'hailin-auth-pass-head')
       pass.id = AUTH_PASS_ID
-      pass.innerHTML =
-        '<img src="' + ASSET_BASE + 'avatar-wink.webp' + ASSET_VER + '" alt="角色贴纸" />' +
-        '<div class="hailin-auth-pass-meta">' +
-        '<span class="hailin-auth-pass-kicker"></span>' +
-        '<span class="hailin-auth-pass-sub"></span>' +
-        '</div>'
-      var kicker = pass.querySelector('.hailin-auth-pass-kicker')
-      var sub = pass.querySelector('.hailin-auth-pass-sub')
-      if (kicker) kicker.textContent = '✦ ACCESS PASS · ' + BRAND_SUB
-      if (sub) sub.textContent = brandPass + ' 专属 WebUI 观测台通行证'
+      var passImg = el('img')
+      passImg.src = ASSET_BASE + 'avatar-wink.webp' + ASSET_VER
+      passImg.alt = '角色贴纸'
+      pass.appendChild(passImg)
+
+      var meta = el('div', 'hailin-auth-pass-meta')
+      meta.appendChild(el('span', 'hailin-auth-pass-kicker', '✦ ACCESS PASS · ' + BRAND_SUB))
+      meta.appendChild(el('span', 'hailin-auth-pass-sub', brandPass + ' 专属 WebUI 观测台通行证'))
+      pass.appendChild(meta)
+
       card.insertBefore(pass, card.firstChild)
     }
   }
@@ -648,9 +678,17 @@
       btn.setAttribute('data-art-id', art.id)
       btn.setAttribute('data-selected', art.id === getSelectedArtId() ? 'true' : 'false')
       btn.title = art.title + '：' + art.subtitle
-      btn.innerHTML =
-        '<div class="hailin-art-card__thumb"><img src="' + art.src + '" alt="' + art.title + '" /></div>' +
-        '<div class="hailin-art-card__label"><span>' + art.title + '</span><span class="hailin-art-card__num">' + art.num + '</span></div>'
+      var thumb = el('div', 'hailin-art-card__thumb')
+      var thumbImg = el('img')
+      thumbImg.src = art.src
+      thumbImg.alt = art.title
+      thumb.appendChild(thumbImg)
+      btn.appendChild(thumb)
+
+      var label = el('div', 'hailin-art-card__label')
+      label.appendChild(el('span', '', art.title))
+      label.appendChild(el('span', 'hailin-art-card__num', art.num))
+      btn.appendChild(label)
       btn.addEventListener('click', function () {
         if (getSelectedArtId() === art.id) {
           openLightbox(art.id, 0)
@@ -665,7 +703,10 @@
     var curArt = getArtwork(getSelectedArtId())
     var standee = el('div', 'hailin-atelier-standee')
     standee.title = '点击打开高清设定集灯箱'
-    standee.innerHTML = '<img src="' + (curArt.standee || ASSET_BASE + 'character-front.webp' + ASSET_VER) + '" alt="角色透明立绘" />'
+    var standeeImg = el('img')
+    standeeImg.src = curArt.standee || ASSET_BASE + 'character-front.webp' + ASSET_VER
+    standeeImg.alt = '角色透明立绘'
+    standee.appendChild(standeeImg)
     standee.addEventListener('click', function () {
       openLightbox(getSelectedArtId(), 0)
     })
@@ -758,7 +799,7 @@
     var head = el('div', 'hailin-tuner-head')
     var title = el('div', 'hailin-tuner-title')
     title.appendChild(el('span', '', getBrandName() + ' · 虎鲸海盐 调音台'))
-    title.appendChild(el('span', 'hailin-tuner-pill', 'v' + String(BOOT.version || '1.0.0')))
+    title.appendChild(el('span', 'hailin-tuner-pill', 'v' + String(BOOT.version || '1.0.1')))
     head.appendChild(title)
 
     var actions = el('div', 'hailin-tuner-opts')
@@ -901,14 +942,8 @@
     })
   }
 
-  function syncServerStyle(force) {
+  function syncServerStyleOnEnable() {
     if (styleInFlight || location.pathname.indexOf('/auth') === 0) return Promise.resolve(false)
-    var guarded = false
-    try {
-      guarded = sessionStorage.getItem(RELOAD_GUARD) === '1'
-      sessionStorage.removeItem(RELOAD_GUARD)
-    } catch (e) {}
-    if (!force && guarded) return Promise.resolve(false)
     styleInFlight = true
     return fetch('/api/host/settings', { credentials: 'same-origin', cache: 'no-store' })
       .then(function (resp) {
@@ -916,9 +951,13 @@
         return resp.json()
       })
       .then(function (data) {
-        var current = Number((data && data.webui && data.webui.webui_style) || 0)
+        var raw = data && data.webui ? data.webui.webui_style : undefined
+        var current = raw === undefined || raw === null || raw === '' ? NaN : Number(raw)
+        if (isNaN(current)) return false
+        if (readStorage(PREV_WEBUI_STYLE_KEY) === null) {
+          writeStorage(PREV_WEBUI_STYLE_KEY, String(current))
+        }
         if (current === TARGET_STYLE) return false
-        if (!force && guarded) return false
         return patchWebuiStyle(TARGET_STYLE).then(function () {
           return true
         })
@@ -936,6 +975,24 @@
           return false
         }
       )
+  }
+
+  function restoreServerStyle() {
+    var rawPrev = readStorage(PREV_WEBUI_STYLE_KEY)
+    removeStorage(PREV_WEBUI_STYLE_KEY)
+    if (rawPrev === null || rawPrev === '' || location.pathname.indexOf('/auth') === 0) {
+      return Promise.resolve(false)
+    }
+    var prevStyle = Number(rawPrev)
+    if (isNaN(prevStyle) || prevStyle === TARGET_STYLE) return Promise.resolve(false)
+    return patchWebuiStyle(prevStyle).then(
+      function () {
+        return true
+      },
+      function () {
+        return false
+      }
+    )
   }
 
   function dimOtherCards() {
@@ -1001,7 +1058,6 @@
   function setActive(value) {
     writeStorage(ACTIVE_KEY, value ? '1' : '0')
     if (value) {
-      deactivateCompetitors()
       writeStorage('maibot-theme-dashboard-style', 'modern')
     } else {
       restoreOtherCards()
@@ -1020,18 +1076,27 @@
     rememberPreferences()
     applyHailinPreferences()
     setActive(true)
-    try {
-      sessionStorage.setItem(RELOAD_GUARD, '1')
-    } catch (e) {}
-    syncServerStyle(true).then(function () {
+    var reloadFn = function () {
       location.reload()
-    })
+    }
+    syncServerStyleOnEnable().then(reloadFn, reloadFn)
   }
 
-  function disableAndRestore(reload) {
+  function disableAndRestore(reload, options) {
+    var opts = options || {}
+    var restoreServer = opts.restoreServer !== false
+    var restoreDashboardStyle = opts.restoreDashboardStyle !== false
     setActive(false)
-    restorePreferences()
-    if (reload !== false) location.reload()
+    restorePreferences(restoreDashboardStyle)
+    var done = function () {
+      if (reload !== false) location.reload()
+    }
+    if (restoreServer) {
+      restoreServerStyle().then(done, done)
+    } else {
+      removeStorage(PREV_WEBUI_STYLE_KEY)
+      done()
+    }
   }
 
   function buildCard() {
@@ -1086,10 +1151,10 @@
         var card = target.closest('[data-dashboard-option-card]')
         if (!card || card.id === CARD_ID) return
         if (!active()) return
-        disableAndRestore(false)
+        disableAndRestore(false, { restoreServer: false, restoreDashboardStyle: false })
         setTimeout(function () {
           location.reload()
-        }, 80)
+        }, 150)
       },
       true
     )
@@ -1136,17 +1201,6 @@
     syncSidebarButtons()
     ensureCard()
 
-    if (active()) {
-      syncServerStyle(false).then(function (needsReload) {
-        if (needsReload && active()) {
-          try {
-            sessionStorage.setItem(RELOAD_GUARD, '1')
-          } catch (e) {}
-          location.reload()
-        }
-      })
-    }
-
     // 监听 html class（明/暗切换）同步色板覆写，避免色板预览陈旧
     new MutationObserver(function () {
       if (active()) {
@@ -1169,7 +1223,7 @@
     get active() {
       return active()
     },
-    version: String(BOOT.version || '1.0.0'),
+    version: String(BOOT.version || '1.0.1'),
     enable: enableAndReload,
     disable: function () {
       disableAndRestore(true)

@@ -42,7 +42,7 @@
   var DEFAULT_ACCENT = '112.7 40.2% 47.8%'
   var TARGET_STYLE = 0
   var ASSET_BASE = BOOT.assetBase || '/own-hailing-theme/'
-  var ASSET_VER = BOOT.assetVer ? '?v=' + BOOT.assetVer : '?v=1.0.1'
+  var ASSET_VER = BOOT.assetVer ? '?v=' + BOOT.assetVer : '?v=1.0.2'
   var BRAND_KEY = 'own-hailing-theme.brand-name'
   var DEFAULT_BRAND_NAME = String(BOOT.brandName || '海盐虎鲸').trim() || '海盐虎鲸'
   var BRAND_SUB = String(BOOT.brandSubtitle || 'ORCA · HYDROGEL').trim() || 'ORCA · HYDROGEL'
@@ -799,7 +799,7 @@
     var head = el('div', 'hailin-tuner-head')
     var title = el('div', 'hailin-tuner-title')
     title.appendChild(el('span', '', getBrandName() + ' · 虎鲸海盐 调音台'))
-    title.appendChild(el('span', 'hailin-tuner-pill', 'v' + String(BOOT.version || '1.0.1')))
+    title.appendChild(el('span', 'hailin-tuner-pill', 'v' + String(BOOT.version || '1.0.2')))
     head.appendChild(title)
 
     var actions = el('div', 'hailin-tuner-opts')
@@ -1223,7 +1223,7 @@
     get active() {
       return active()
     },
-    version: String(BOOT.version || '1.0.1'),
+    version: String(BOOT.version || '1.0.2'),
     enable: enableAndReload,
     disable: function () {
       disableAndRestore(true)

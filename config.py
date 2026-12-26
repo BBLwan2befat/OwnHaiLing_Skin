@@ -2,7 +2,7 @@ from typing import Literal
 
 from maibot_sdk import Field, PluginConfigBase
 
-SUPPORTED_CONFIG_VERSION = "1.0.1"
+SUPPORTED_CONFIG_VERSION = "1.0.2"
 
 
 class PluginSectionConfig(PluginConfigBase):

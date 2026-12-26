@@ -2,6 +2,13 @@
 
 All notable changes to **OwnHaiLing_Skin** will be documented in this file.
 
+## [1.0.2] - 2026-12-26
+
+### Fixed
+- 修复桌面端底部悬浮果冻坞遮挡可滚动页面及非 `viewport` 模式插件扩展页（如「表情包含义库」底部分页栏）底部内容的问题：
+  - MaiBot 桌面端默认给 `data-dashboard-workspace-content` 与内部 `MotionPage` 设置 `h-full` / `lg:h-full`，长内容向下溢出后导致 `[data-dashboard-main]` 上的 `padding-bottom: 92px` 无法落在内容尾部。
+  - 在 `theme/parts/20-shell-and-dock.css` 中，仅对不含 `[data-plugin-viewport]` 的可滚动页面解除定高锁定，并将 `padding-bottom: 104px` 施加在 `workspace-content` 真正尾部（全视口 iframe 插件页与固定高度工作区保持原有行为不变）。
+
 ## [1.0.1] - 2026-12-25
 
 ### Changed

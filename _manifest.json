@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "id": "github.BBLwan2befat.OwnHaiLing_Skin",
   "name": "OwnHaiLing · 虎鲸海盐自定义主题",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "可自定义角色立绘与品牌名的 MaiBot WebUI 主题：虎鲸高反差黑白 × 海盐冰蓝果冻质感 × 2.5D 邮票登录台 × 底部悬浮果冻导航坞 × 四卡手账画报与思维过程浮窗精修。默认不自动接管，在「设置 → 外观」点击风格卡启用；WebUI 停用/卸载时自动清理注入并恢复官方界面。",
   "author": {
     "name": "BBLwan2befat",

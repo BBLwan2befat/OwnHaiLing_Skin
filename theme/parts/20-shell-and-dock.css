@@ -475,12 +475,30 @@ html[data-hailin-theme='on'] [data-observation-logo-plate='true']::after {
     padding: 4px 6px !important;
   }
 
-  /* 桌面主内容底部安全避让区：留足 100px 呼吸空间，绝不被果冻坞遮挡 */
+  /* 桌面主内容底部安全避让区：留足呼吸空间，绝不被果冻坞遮挡 */
   html[data-hailin-theme='on'][data-hailin-nav='dock'] [data-dashboard-main='true'] {
     padding-bottom: 92px !important;
   }
-  html[data-hailin-theme='on'][data-hailin-nav='dock'] [data-dashboard-main='true'][class*='overflow-y-auto'] > [data-dashboard-workspace-content='true'] {
-    padding-bottom: 24px !important;
+  /* 可滚动页面（含非 viewport 模式的插件自定义页，如表情包含义库）：
+   * MaiBot 桌面端默认给 workspace-content 与 MotionPage 设了 h-full / lg:h-full，
+   * 长内容向下溢出 100% 高度时，main 的 padding-bottom 无法落在内容尾部，导致底部分页栏被果冻坞遮挡。
+   * 对非 viewport 的可滚动页面解除定高锁定，把安全避让区施加在 workspace-content 真正尾部。 */
+  html[data-hailin-theme='on'][data-hailin-nav='dock']
+    [data-dashboard-main='true'][class*='overflow-y-auto']:not(:has([data-plugin-viewport])) {
+    padding-bottom: 0 !important;
+  }
+  html[data-hailin-theme='on'][data-hailin-nav='dock']
+    [data-dashboard-main='true'][class*='overflow-y-auto']
+    > [data-dashboard-workspace-content='true']:not(:has([data-plugin-viewport])) {
+    height: auto !important;
+    min-height: 100% !important;
+    padding-bottom: 104px !important;
+  }
+  html[data-hailin-theme='on'][data-hailin-nav='dock']
+    [data-dashboard-main='true'][class*='overflow-y-auto']
+    > [data-dashboard-workspace-content='true']:not(:has([data-plugin-viewport]))
+    > * {
+    height: auto !important;
   }
   html[data-hailin-theme='on'][data-hailin-nav='dock'] [data-observation-home='true'] {
     padding-bottom: 20px !important;

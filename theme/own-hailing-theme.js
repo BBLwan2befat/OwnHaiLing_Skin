@@ -20,6 +20,10 @@
   var LIGHTBOX_ID = 'hailin-lightbox'
   var POSE_BTN_ID = 'hailin-pose-cycle-btn'
   var TOOLS_BTN_ID = 'hailin-tools-tuner-btn'
+  var EXT_HUB_BTN_ID = 'hailin-ext-hub-btn'
+  var EXT_DRAWER_ID = 'hailin-ext-drawer'
+  var EXT_SUBNAV_ID = 'hailin-ext-subnav'
+  var EXT_PREFS_KEY = 'maibot-plugin-webui-preferences'
 
   var ACTIVE_KEY = 'hailin-theme.style-active'
   var NAV_KEY = 'hailin-theme.nav-layout'
@@ -42,7 +46,7 @@
   var DEFAULT_ACCENT = '112.7 40.2% 47.8%'
   var TARGET_STYLE = 0
   var ASSET_BASE = BOOT.assetBase || '/own-hailing-theme/'
-  var ASSET_VER = BOOT.assetVer ? '?v=' + BOOT.assetVer : '?v=1.0.2'
+  var ASSET_VER = BOOT.assetVer ? '?v=' + BOOT.assetVer : '?v=1.1.0'
   var BRAND_KEY = 'own-hailing-theme.brand-name'
   var DEFAULT_BRAND_NAME = String(BOOT.brandName || '海盐虎鲸').trim() || '海盐虎鲸'
   var BRAND_SUB = String(BOOT.brandSubtitle || 'ORCA · HYDROGEL').trim() || 'ORCA · HYDROGEL'
@@ -194,6 +198,553 @@
   var styleInFlight = false
   var lastSyncedDark = null
   var quickTunerOpen = false
+  var extRegistry = []
+  var extDrawerOpen = false
+  var extSearchQuery = ''
+  var lastNonSamePluginUrl = ''
+  var lastTrackedUrl = location.pathname + location.search + location.hash
+  var lastSubnavSig = ''
+  var lastExtHubSig = ''
+  var lastDockVars = {}
+  var dockResizeObserver = null
+  var observedDockNodes = []
+  var origPushState = window.history.pushState
+  var origReplaceState = window.history.replaceState
+
+  /* 被动监听扩展注册表 API 响应，零额外请求、零干扰宿主 */
+  ;(function installFetchTap() {
+    if (window.__hailinFetchTapped || typeof window.fetch !== 'function') return
+    window.__hailinFetchTapped = true
+    var origFetch = window.fetch
+    window.fetch = function (input, init) {
+      var rawUrl = ''
+      try {
+        rawUrl = typeof input === 'string' ? input : (input && input.url) || ''
+      } catch (e) {}
+      var p = origFetch.apply(this, arguments)
+      if (
+        rawUrl &&
+        rawUrl.indexOf('/api/webui/plugins/runtime/webui') >= 0 &&
+        rawUrl.indexOf('/document') < 0 &&
+        rawUrl.indexOf('/reload') < 0
+      ) {
+        try {
+          p.then(function (resp) {
+            if (!resp || !resp.ok || typeof resp.clone !== 'function') return
+            resp
+              .clone()
+              .json()
+              .then(function (data) {
+                if (data && Array.isArray(data.extensions)) {
+                  extRegistry = data.extensions
+                  schedule()
+                }
+              })
+              .catch(function () {})
+          }).catch(function () {})
+        } catch (e) {}
+      }
+      return p
+    }
+  })()
+
+  function parseExtRoute(pathname) {
+    if (!pathname || pathname.indexOf('/extensions/') !== 0) return null
+    var parts = pathname.split('/')
+    if (parts.length < 4 || !parts[2] || !parts[3]) return null
+    try {
+      return {
+        pluginId: decodeURIComponent(parts[2]),
+        pageId: decodeURIComponent(parts[3]),
+      }
+    } catch (e) {
+      return { pluginId: parts[2], pageId: parts[3] }
+    }
+  }
+
+  function recordRouteTransition(nextUrl) {
+    var prevUrl = lastTrackedUrl
+    lastTrackedUrl = nextUrl
+    var prevPath = String(prevUrl || '').split(/[?#]/)[0]
+    var nextPath = String(nextUrl || '').split(/[?#]/)[0]
+    var prevExt = parseExtRoute(prevPath)
+    var nextExt = parseExtRoute(nextPath)
+    if (nextExt) {
+      if (!prevExt || prevExt.pluginId !== nextExt.pluginId) {
+        if (prevPath && prevPath.indexOf('/auth') !== 0) {
+          lastNonSamePluginUrl = prevUrl
+        }
+      }
+    }
+  }
+
+  ;(function installHistoryTap() {
+    if (window.__hailinHistoryTapped) return
+    window.__hailinHistoryTapped = true
+    history.pushState = function (state, title, url) {
+      var res = origPushState.apply(this, arguments)
+      recordRouteTransition(location.pathname + location.search + location.hash)
+      schedule()
+      return res
+    }
+    history.replaceState = function (state, title, url) {
+      var res = origReplaceState.apply(this, arguments)
+      recordRouteTransition(location.pathname + location.search + location.hash)
+      schedule()
+      return res
+    }
+  })()
+
+  function spaNavigate(targetUrl) {
+    if (!targetUrl) return
+    var prev = location.pathname + location.search + location.hash
+    if (targetUrl !== prev) {
+      origPushState.call(history, {}, '', targetUrl)
+      recordRouteTransition(location.pathname + location.search + location.hash)
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    }
+    if (targetUrl.indexOf('#webui-extensions') >= 0) {
+      var tries = 0
+      var scrollToExt = function () {
+        var elTarget = document.getElementById('webui-extensions')
+        if (elTarget) {
+          elTarget.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        } else if (tries < 12) {
+          tries++
+          setTimeout(scrollToExt, 120)
+        }
+      }
+      setTimeout(scrollToExt, 80)
+    }
+    schedule()
+  }
+
+  function sniffExtensionsFromDom() {
+    if (extRegistry.length > 0) return
+    var rows = document.querySelectorAll('#webui-extensions .plugin-pages-row')
+    if (!rows.length) return
+    var found = []
+    Array.prototype.forEach.call(rows, function (row) {
+      var anchors = row.querySelectorAll('.plugin-pages-links a[href^="/extensions/"]')
+      if (!anchors.length) return
+      var pages = []
+      var pluginId = ''
+      Array.prototype.forEach.call(anchors, function (a) {
+        var parsed = parseExtRoute(a.getAttribute('href') || '')
+        if (!parsed) return
+        pluginId = parsed.pluginId
+        pages.push({ id: parsed.pageId, title: (a.textContent || '').trim() || parsed.pageId })
+      })
+      if (pluginId && pages.length) {
+        var h3 = row.querySelector('h3')
+        found.push({
+          plugin_id: pluginId,
+          workspace_title: h3 ? (h3.textContent || '').trim() : null,
+          pages: pages,
+        })
+      }
+    })
+    if (found.length) extRegistry = found
+  }
+
+  function getVisibleExtensions() {
+    sniffExtensionsFromDom()
+    var hidden = []
+    var order = []
+    try {
+      var raw = JSON.parse(readStorage(EXT_PREFS_KEY) || '{}')
+      if (raw && Array.isArray(raw.hidden)) hidden = raw.hidden
+      if (raw && Array.isArray(raw.order)) order = raw.order
+    } catch (e) {}
+    var visible = extRegistry.filter(function (ext) {
+      return (
+        ext &&
+        ext.plugin_id &&
+        hidden.indexOf(ext.plugin_id) < 0 &&
+        Array.isArray(ext.pages) &&
+        ext.pages.length > 0
+      )
+    })
+    if (order.length) {
+      var rank = {}
+      order.forEach(function (id, idx) {
+        rank[id] = idx
+      })
+      visible.sort(function (a, b) {
+        var ra = Object.prototype.hasOwnProperty.call(rank, a.plugin_id) ? rank[a.plugin_id] : 9999
+        var rb = Object.prototype.hasOwnProperty.call(rank, b.plugin_id) ? rank[b.plugin_id] : 9999
+        return ra - rb
+      })
+    }
+    return visible
+  }
+
+  function countVisibleExtPages(list) {
+    var total = 0
+    for (var i = 0; i < list.length; i++) total += list[i].pages.length
+    return total
+  }
+
+  function buildExtPath(pluginId, pageId) {
+    return '/extensions/' + encodeURIComponent(pluginId) + '/' + encodeURIComponent(pageId)
+  }
+
+  function setDockVar(key, val) {
+    if (lastDockVars[key] === val) return
+    lastDockVars[key] = val
+    if (val === null) document.documentElement.style.removeProperty(key)
+    else document.documentElement.style.setProperty(key, val)
+  }
+
+  function clearDockVars() {
+    var keys = [
+      '--hl-dock-center',
+      '--hl-dock-max-w',
+      '--hl-dock-ctrl-left',
+      '--hl-dock-ctrl-right',
+      '--hl-dock-ext-left',
+      '--hl-dock-ext-right',
+    ]
+    for (var i = 0; i < keys.length; i++) setDockVar(keys[i], null)
+  }
+
+  function ensureDockObservers(nodes) {
+    if (typeof ResizeObserver !== 'function') return
+    var same = nodes.length === observedDockNodes.length
+    if (same) {
+      for (var i = 0; i < nodes.length; i++) {
+        if (nodes[i] !== observedDockNodes[i]) {
+          same = false
+          break
+        }
+      }
+    }
+    if (same) return
+    if (dockResizeObserver) dockResizeObserver.disconnect()
+    dockResizeObserver = new ResizeObserver(function () {
+      syncDockControlsLayout()
+    })
+    observedDockNodes = nodes.slice()
+    for (var j = 0; j < observedDockNodes.length; j++) {
+      if (observedDockNodes[j]) dockResizeObserver.observe(observedDockNodes[j])
+    }
+  }
+
+  function syncDockControlsLayout() {
+    if (!active() || getNavLayout() !== 'dock' || window.innerWidth < 1024) {
+      clearDockVars()
+      return
+    }
+    var aside = document.querySelector('aside[data-observation-sidebar="true"]')
+    var ul = document.querySelector('aside[data-observation-sidebar="true"] nav ul[data-observation-keys="true"]')
+    if (!aside || !ul) {
+      clearDockVars()
+      return
+    }
+    var collapsed = aside.getAttribute('data-collapsed') === 'true'
+    var ctrl = document.querySelector(
+      'aside[data-observation-sidebar="true"] > section[data-observation-settings="true"] > div:first-child'
+    )
+    var extBtn = document.getElementById(EXT_HUB_BTN_ID)
+    ensureDockObservers([aside, ul, ctrl])
+
+    var asideRect = aside.getBoundingClientRect()
+    var mainLeft = Math.max(0, Math.round(asideRect.right + 8))
+    var availW = Math.max(240, window.innerWidth - mainLeft - 16)
+
+    var ctrlW = 0
+    if (!collapsed && ctrl && getComputedStyle(ctrl).display !== 'none') {
+      ctrlW = Math.ceil(ctrl.getBoundingClientRect().width) || 128
+    }
+    var extW = 0
+    if (extBtn && getComputedStyle(extBtn).display !== 'none') {
+      extW = Math.ceil(extBtn.getBoundingClientRect().width) || 64
+    }
+
+    var rightExtra = (ctrlW ? ctrlW + 8 : 0) + (extW ? extW + 8 : 0)
+    var maxDockW = Math.max(220, availW - rightExtra)
+
+    // 直接累加子项宽度得到自然宽度，避免依赖自身 max-width 形成 ResizeObserver 震荡环
+    var naturalDockW = 40
+    var children = ul.children
+    for (var i = 0; i < children.length; i++) {
+      naturalDockW += Math.ceil(children[i].getBoundingClientRect().width)
+      if (i > 0) naturalDockW += 4
+    }
+    var usedDockW = Math.min(Math.max(180, naturalDockW), maxDockW)
+    var totalClusterW = usedDockW + rightExtra
+    var clusterLeft = Math.round(mainLeft + Math.max(0, (availW - totalClusterW) / 2))
+    var dockCenter = Math.round(clusterLeft + usedDockW / 2)
+    var ctrlLeft = Math.round(clusterLeft + usedDockW + 8)
+    var extLeft = Math.round(ctrlW ? ctrlLeft + ctrlW + 8 : clusterLeft + usedDockW + 8)
+
+    setDockVar('--hl-dock-max-w', maxDockW + 'px')
+    setDockVar('--hl-dock-center', dockCenter + 'px')
+    if (ctrlW) {
+      setDockVar('--hl-dock-ctrl-left', ctrlLeft + 'px')
+      setDockVar('--hl-dock-ctrl-right', 'auto')
+    } else {
+      setDockVar('--hl-dock-ctrl-left', null)
+      setDockVar('--hl-dock-ctrl-right', null)
+    }
+    if (extW) {
+      setDockVar('--hl-dock-ext-left', extLeft + 'px')
+      setDockVar('--hl-dock-ext-right', 'auto')
+    } else {
+      setDockVar('--hl-dock-ext-left', null)
+      setDockVar('--hl-dock-ext-right', null)
+    }
+  }
+
+  function renderExtDrawerBody(body, list) {
+    body.innerHTML = ''
+    var q = (extSearchQuery || '').trim().toLowerCase()
+    var matchedGroups = 0
+    list.forEach(function (ext) {
+      var groupTitle = ext.workspace_title || (ext.pages[0] && ext.pages[0].title) || ext.plugin_id
+      var pages = ext.pages.filter(function (p) {
+        if (!q) return true
+        return (
+          String(groupTitle).toLowerCase().indexOf(q) >= 0 ||
+          String(p.title || '').toLowerCase().indexOf(q) >= 0 ||
+          String(ext.plugin_id || '').toLowerCase().indexOf(q) >= 0
+        )
+      })
+      if (!pages.length) return
+      matchedGroups++
+      var grp = el('div', 'hailin-ext-group')
+      grp.appendChild(el('div', 'hailin-ext-group__title', groupTitle))
+      var links = el('div', 'hailin-ext-group__links')
+      pages.forEach(function (p) {
+        var href = buildExtPath(ext.plugin_id, p.id)
+        var btn = el('button', 'hailin-ext-pill', p.title || p.id)
+        btn.type = 'button'
+        btn.setAttribute('data-ext-href', href)
+        btn.setAttribute('data-active', location.pathname === href ? 'true' : 'false')
+        btn.addEventListener('click', function () {
+          extDrawerOpen = false
+          extSearchQuery = ''
+          syncExtDrawer()
+          syncExtHubButton()
+          spaNavigate(href)
+        })
+        links.appendChild(btn)
+      })
+      grp.appendChild(links)
+      body.appendChild(grp)
+    })
+    if (!matchedGroups) {
+      body.appendChild(el('div', 'hailin-ext-drawer__empty', '没有匹配的插件页面'))
+    }
+  }
+
+  function syncExtDrawer() {
+    var existing = document.getElementById(EXT_DRAWER_ID)
+    if (!active() || !extDrawerOpen || window.innerWidth < 1024) {
+      if (existing) existing.remove()
+      return
+    }
+    var list = getVisibleExtensions()
+    var total = countVisibleExtPages(list)
+    if (!existing) {
+      var drawer = el('section')
+      drawer.id = EXT_DRAWER_ID
+      drawer.setAttribute('role', 'dialog')
+      drawer.setAttribute('aria-label', '全部扩展页面')
+
+      var head = el('div', 'hailin-ext-drawer__head')
+      var title = el('div', 'hailin-ext-drawer__title')
+      title.appendChild(el('span', '', '◇ 全部扩展页面'))
+      title.appendChild(el('span', 'hailin-ext-drawer__count', String(total)))
+      head.appendChild(title)
+
+      if (total >= 8) {
+        var search = el('input', 'hailin-ext-drawer__search')
+        search.type = 'search'
+        search.placeholder = '筛选插件或子页面...'
+        search.value = extSearchQuery
+        search.addEventListener('input', function () {
+          extSearchQuery = search.value
+          var b = drawer.querySelector('.hailin-ext-drawer__body')
+          if (b) renderExtDrawerBody(b, getVisibleExtensions())
+        })
+        head.appendChild(search)
+      }
+
+      var manageBtn = el('button', 'hailin-ext-drawer__action', '管理显示 ⚙')
+      manageBtn.type = 'button'
+      manageBtn.addEventListener('click', function () {
+        extDrawerOpen = false
+        extSearchQuery = ''
+        syncExtDrawer()
+        syncExtHubButton()
+        spaNavigate('/plugin-config#webui-extensions')
+      })
+      head.appendChild(manageBtn)
+
+      var closeBtn = el('button', 'hailin-ext-drawer__action', '✕')
+      closeBtn.type = 'button'
+      closeBtn.setAttribute('aria-label', '关闭扩展抽屉')
+      closeBtn.addEventListener('click', function () {
+        extDrawerOpen = false
+        extSearchQuery = ''
+        syncExtDrawer()
+        syncExtHubButton()
+      })
+      head.appendChild(closeBtn)
+
+      var body = el('div', 'hailin-ext-drawer__body')
+      renderExtDrawerBody(body, list)
+
+      drawer.appendChild(head)
+      drawer.appendChild(body)
+      document.body.appendChild(drawer)
+    } else {
+      var cnt = existing.querySelector('.hailin-ext-drawer__count')
+      if (cnt && cnt.textContent !== String(total)) cnt.textContent = String(total)
+      var bNow = existing.querySelector('.hailin-ext-drawer__body')
+      if (bNow) renderExtDrawerBody(bNow, list)
+    }
+  }
+
+  function syncExtHubButton() {
+    var existing = document.getElementById(EXT_HUB_BTN_ID)
+    var list = getVisibleExtensions()
+    var total = countVisibleExtPages(list)
+    if (!active() || getNavLayout() !== 'dock' || window.innerWidth < 1024 || total === 0) {
+      if (existing) existing.remove()
+      lastExtHubSig = ''
+      return
+    }
+    var onExt = location.pathname.indexOf('/extensions/') === 0
+    var sig = total + ':' + (onExt || extDrawerOpen ? '1' : '0')
+    if (!existing) {
+      var btn = el('button')
+      btn.type = 'button'
+      btn.id = EXT_HUB_BTN_ID
+      btn.title = '打开全部扩展插件页面（' + total + ' 个）'
+      btn.setAttribute('aria-label', '全部扩展页面')
+
+      var iconWrap = el('span', 'hailin-ext-hub-icon')
+      iconWrap.setAttribute('aria-hidden', 'true')
+      iconWrap.innerHTML =
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>' +
+        '<rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>' +
+        '</svg>'
+      btn.appendChild(iconWrap)
+      btn.appendChild(el('span', '', '扩展'))
+      btn.appendChild(el('span', 'hailin-ext-hub-badge', String(total)))
+
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation()
+        extDrawerOpen = !extDrawerOpen
+        syncExtDrawer()
+        syncExtHubButton()
+      })
+      document.body.appendChild(btn)
+      existing = btn
+    }
+    if (lastExtHubSig !== sig) {
+      lastExtHubSig = sig
+      existing.setAttribute('data-active', onExt || extDrawerOpen ? 'true' : 'false')
+      existing.title = '打开全部扩展插件页面（' + total + ' 个）'
+      var badge = existing.querySelector('.hailin-ext-hub-badge')
+      if (badge) badge.textContent = String(total)
+    }
+  }
+
+  function syncExtSubnav() {
+    var existing = document.getElementById(EXT_SUBNAV_ID)
+    var extRoute = parseExtRoute(location.pathname)
+    if (!active() || window.innerWidth < 1024 || !extRoute) {
+      if (existing) existing.remove()
+      lastSubnavSig = ''
+      return
+    }
+    var main = document.querySelector('main[data-dashboard-main="true"]')
+    var ws = main ? main.querySelector(':scope > [data-dashboard-workspace-content="true"]') : null
+    if (!main || !ws) return
+
+    var ext = null
+    for (var i = 0; i < extRegistry.length; i++) {
+      if (extRegistry[i] && extRegistry[i].plugin_id === extRoute.pluginId) {
+        ext = extRegistry[i]
+        break
+      }
+    }
+    var pages = ext && Array.isArray(ext.pages) ? ext.pages : []
+    var moduleName =
+      (ext && ext.workspace_title) || (pages[0] && pages[0].title) || (extRegistry.length ? extRoute.pluginId : '扩展模块')
+    var backTarget = lastNonSamePluginUrl || '/plugin-config#webui-extensions'
+    var sig =
+      location.pathname +
+      '|' +
+      backTarget +
+      '|' +
+      moduleName +
+      '|' +
+      pages
+        .map(function (p) {
+          return p.id + ':' + p.title
+        })
+        .join(',')
+
+    if (existing && existing.parentElement === main && lastSubnavSig === sig) return
+    if (existing) existing.remove()
+    lastSubnavSig = sig
+
+    var bar = el('nav')
+    bar.id = EXT_SUBNAV_ID
+    bar.setAttribute('aria-label', '插件二级导航')
+
+    var backBtn = el('button', 'hailin-ext-subnav__back', '← 返回')
+    backBtn.type = 'button'
+    backBtn.title = '返回进入此模块前的页面'
+    backBtn.addEventListener('click', function () {
+      spaNavigate(backTarget)
+    })
+    bar.appendChild(backBtn)
+
+    if (String(backTarget).indexOf('/plugin-config') !== 0) {
+      var crumb = el('button', 'hailin-ext-subnav__crumb', '插件页面')
+      crumb.type = 'button'
+      crumb.title = '前往插件页面管理列表'
+      crumb.addEventListener('click', function () {
+        spaNavigate('/plugin-config#webui-extensions')
+      })
+      bar.appendChild(crumb)
+    }
+
+    bar.appendChild(el('span', 'hailin-ext-subnav__module', '◇ ' + moduleName))
+
+    if (pages.length > 1) {
+      var tabs = el('div', 'hailin-ext-subnav__tabs')
+      pages.forEach(function (p) {
+        var href = buildExtPath(extRoute.pluginId, p.id)
+        var tBtn = el('button', 'hailin-ext-subnav__tab', p.title || p.id)
+        tBtn.type = 'button'
+        tBtn.setAttribute('data-active', p.id === extRoute.pageId ? 'true' : 'false')
+        tBtn.addEventListener('click', function () {
+          if (p.id !== extRoute.pageId) spaNavigate(href)
+        })
+        tabs.appendChild(tBtn)
+      })
+      bar.appendChild(tabs)
+    }
+
+    var allBtn = el('button', 'hailin-ext-subnav__all', '⊞ 全部扩展')
+    allBtn.type = 'button'
+    allBtn.addEventListener('click', function (ev) {
+      ev.stopPropagation()
+      extDrawerOpen = !extDrawerOpen
+      syncExtDrawer()
+      syncExtHubButton()
+    })
+    bar.appendChild(allBtn)
+
+    main.insertBefore(bar, ws)
+  }
 
   function readStorage(k) {
     try {
@@ -288,6 +839,9 @@
       applyBrandVars()
     } else {
       clearBrandVars()
+      clearDockVars()
+      extDrawerOpen = false
+      extSearchQuery = ''
     }
   }
 
@@ -799,7 +1353,7 @@
     var head = el('div', 'hailin-tuner-head')
     var title = el('div', 'hailin-tuner-title')
     title.appendChild(el('span', '', getBrandName() + ' · 虎鲸海盐 调音台'))
-    title.appendChild(el('span', 'hailin-tuner-pill', 'v' + String(BOOT.version || '1.0.2')))
+    title.appendChild(el('span', 'hailin-tuner-pill', 'v' + String(BOOT.version || '1.1.0')))
     head.appendChild(title)
 
     var actions = el('div', 'hailin-tuner-opts')
@@ -1061,12 +1615,19 @@
       writeStorage('maibot-theme-dashboard-style', 'modern')
     } else {
       restoreOtherCards()
+      extDrawerOpen = false
+      extSearchQuery = ''
+      clearDockVars()
     }
     applyAttrs()
     syncAtmosphere()
     syncAuthStage()
     syncHomeAtelier()
     syncSidebarButtons()
+    syncExtHubButton()
+    syncExtDrawer()
+    syncExtSubnav()
+    syncDockControlsLayout()
     syncCard()
     syncAppearanceTuner()
     syncQuickTuner()
@@ -1163,13 +1724,34 @@
   function watchKeyboard() {
     document.addEventListener('keydown', function (ev) {
       if (ev.key === 'Escape') {
-        if (document.getElementById(LIGHTBOX_ID)) {
+        if (extDrawerOpen) {
+          extDrawerOpen = false
+          extSearchQuery = ''
+          syncExtDrawer()
+          syncExtHubButton()
+        } else if (document.getElementById(LIGHTBOX_ID)) {
           closeLightbox()
         } else if (quickTunerOpen) {
           quickTunerOpen = false
           syncQuickTuner()
         }
       }
+    })
+    document.addEventListener('click', function (ev) {
+      if (!extDrawerOpen) return
+      var t = ev.target
+      if (!t || !t.closest) return
+      if (
+        t.closest('#' + EXT_DRAWER_ID) ||
+        t.closest('#' + EXT_HUB_BTN_ID) ||
+        t.closest('.hailin-ext-subnav__all')
+      ) {
+        return
+      }
+      extDrawerOpen = false
+      extSearchQuery = ''
+      syncExtDrawer()
+      syncExtHubButton()
     })
   }
 
@@ -1186,6 +1768,10 @@
       syncAuthStage()
       syncHomeAtelier()
       syncSidebarButtons()
+      syncExtHubButton()
+      syncExtDrawer()
+      syncExtSubnav()
+      syncDockControlsLayout()
       ensureCard()
     }, 120)
   }
@@ -1199,6 +1785,9 @@
     syncAuthStage()
     syncHomeAtelier()
     syncSidebarButtons()
+    syncExtHubButton()
+    syncExtSubnav()
+    syncDockControlsLayout()
     ensureCard()
 
     // 监听 html class（明/暗切换）同步色板覆写，避免色板预览陈旧
@@ -1210,7 +1799,16 @@
 
     new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true })
     window.addEventListener('hashchange', schedule)
-    window.addEventListener('popstate', schedule)
+    window.addEventListener('popstate', function () {
+      recordRouteTransition(location.pathname + location.search + location.hash)
+      schedule()
+    })
+    window.addEventListener('resize', function () {
+      syncExtHubButton()
+      syncExtDrawer()
+      syncExtSubnav()
+      syncDockControlsLayout()
+    })
   }
 
   if (document.readyState === 'loading') {
@@ -1223,7 +1821,7 @@
     get active() {
       return active()
     },
-    version: String(BOOT.version || '1.0.2'),
+    version: String(BOOT.version || '1.1.0'),
     enable: enableAndReload,
     disable: function () {
       disableAndRestore(true)

@@ -2,6 +2,18 @@
 
 All notable changes to **OwnHaiLing_Skin** will be documented in this file.
 
+## [1.1.0] - 2026-12-27
+
+### Added
+- 恢复底部 Dock 右侧原生设置分页与菜单胶囊（`‹ 1/3 › ···`），亮暗双模式自适应，并基于 `ResizeObserver` 动态居中对齐避免布局抖动。
+- 新增 `扩展 N` 入口按钮与分组搜索抽屉（`#hailin-ext-drawer`），被动监听 `/api/webui/plugins/runtime/webui`（兼容单 Bot 与多 Bot 代理路径）与 DOM 兜底，尊重用户隐藏与排序偏好。
+- 新增桌面端扩展模块吸顶二级返回与子页切换栏（`#hailin-ext-subnav`），支持一键 `← 返回` 上一来源页、同模块子页面快速切换及呼出全部扩展抽屉；停用主题时完整清理新增节点与 `--hl-dock-*` CSS 变量。
+
+### Changed / Fixed
+- 精细化文档流底部避让规则（优化 `v1.0.2`）：仅当 `[data-motion-page='true']` 的直接子级不含 `h-full`、`lg:h-full` 或 `[data-plugin-viewport='true']` 时才解除定高并施加 `padding-bottom: 108px`，避免影响固定视口高度的工作区页面。
+- 优化底部 Dock 两侧留白（`padding: 6px 18px`）、激活态水平呼吸间距与超长标签截断（`max-width: 72px` + `ellipsis`）。
+- 完整保留 `v1.0.1` 的所有默认不接管、跨主题边界与安全构建策略（`innerHTML` 仅写入静态 SVG）。
+
 ## [1.0.2] - 2026-12-26
 
 ### Fixed
